@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SkipSFL Pro — Zyeexyl</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <div class="card">
+            <div class="header">
+                <div class="brand">
+                    <span class="logo">S</span>
+                    <h1>Skip<span>SFL</span></h1>
+                </div>
+                <span class="badge">PRO</span>
+            </div>
+
+            <p class="sub">
+                Link Bypasser by Zyeexyl
+                <span style="font-size:0.8rem; color:#5e6c7e; display:block; margin-top:4px;">
+                    JIKA ADA YANG MENJUALNYA, SUDAH PASTI ITU PENIPU
+                </span>
+            </p>
+
+            <div class="tabs">
+                <button class="tab active" data-target="sfl">SFL Bypass</button>
+                <button class="tab" data-target="sub4">Sub4Unlock Bypass</button>
+            </div>
+
+            <div class="input-section" id="sfl">
+                <div class="input-group">
+                    <label for="linkInput">URL SFL</label>
+                    <div class="input-row">
+                        <input type="text" id="linkInput" placeholder="https://sfl.gl/xxxxx" value="https://sfl.gl/v1sX" />
+                        <button id="bypassBtn">Bypass Sekarang</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="input-section hidden" id="sub4">
+                <div class="input-group">
+                    <label for="linkInputSub">URL Sub4Unlock</label>
+                    <div class="input-row">
+                        <input type="text" id="linkInputSub" placeholder="https://sub4unlock.com/xxxxx" />
+                        <button id="bypassBtnSub">Bypass Sekarang</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="cooldown" id="cooldown">
+                <span>Cooldown: <span id="cooldownTimer">6</span>s</span>
+            </div>
+
+            <div class="loader" id="loader">
+                <span></span><span></span><span></span>
+                <p>memproses bypass</p>
+            </div>
+
+            <div class="result-box" id="resultBox">
+                <div class="empty-state">
+                    <span> </span>
+                    <p>Tunggu hasil bypass</p>
+                </div>
+            </div>
+
+            <div class="history-section">
+                <div class="history-header">
+                    <span>RIWAYAT SESI</span>
+                    <button id="clearHistoryBtn" class="clear-btn">Hapus</button>
+                </div>
+                <div class="history-list" id="historyList">
+                    {% if history %}
+                        {% for item in history %}
+                            <div class="history-item">
+                                <span class="h-time">{{ item.time }}</span>
+                                <span class="h-original">{{ item.original|truncate(40) }}</span>
+                                <span class="h-arrow">-></span>
+                                <span class="h-bypassed">{{ item.bypassed|truncate(40) }}</span>
+                            </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="empty-history">Belum ada riwayat</div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="footer">
+                Dibuat oleh Zyeexyl
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const linkInput = document.getElementById('linkInput');
+        const linkInputSub = document.getElementById('linkInputSub');
+        const bypassBtn = document.getElementById('bypassBtn');
+        const bypassBtnSub = document.getElementById('bypassBtnSub');
+        const resultBox = document.getElementById('resultBox');
+        const loader = document.getElementById('loader');
+        const historyList = document.getElementById('historyList');
+        const cooldownTimer = document.getElementById('cooldownTimer');
+        const clearBtn = document.getElementById('clearHistoryBtn');
+
+        let isCooldown = false;
+        let cooldownSeconds = 6;
+
+        function showLoader(show) {
+            loader.style.display = show ? 'flex' : 'none';
+        }
+
+        function updateResult(success, data) {
+            if (success) {
+                resultBox.innerHTML = `
+                    <div class="result-success">
+                        <div>
+                            <p class="label">ORIGINAL URL</p>
+                            <p class="url">${data.original}</p>
+                            <p class="label" style="margin-top:8px;">BYPASSED URL</p>
+                            <p class="url bypassed" onclick="window.open('${data.result}','_blank')">${data.result}</p>
+                            <p class="status">Bypass successful</p>
+                        </div>
+                    </div>
+                `;
+            } else {
+                resultBox.innerHTML = `
+                    <div class="result-error">
+                        <p>${data}</p>
+                    </div>
+                `;
+            }
+        }
+
+        function startCooldown() {
+            if (isCooldown) return;
+            isCooldown = true;
+            let remaining = cooldownSeconds;
+            cooldownTimer.textContent = remaining;
+
+            const interval = setInterval(() => {
+                remaining--;
+                cooldownTimer.textContent = remaining;
+                if (remaining <= 0) {
+                    clearInterval(interval);
+                    isCooldown = false;
+                    cooldownTimer.textContent = cooldownSeconds;
+                }
+            }, 1000);
+        }
+
+        async function bypassLink(url, isSub = false) {
+            if (isCooldown) {
+                updateResult(false, 'Tunggu cooldown ' + cooldownSeconds + ' detik');
+                return;
+            }
+
+            if (!url) {
+                updateResult(false, 'URL kosong');
+                return;
+            }
+
+            if (!url.startsWith('http')) {
+                url = 'https://' + url;
+                if (!isSub) linkInput.value = url;
+                else linkInputSub.value = url;
+            }
+
+            showLoader(true);
+            updateResult(false, 'memproses bypass...');
+            startCooldown();
+
+            try {
+                const res = await fetch('/bypass', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: url })
+                });
+                const data = await res.json();
+
+                showLoader(false);
+
+                if (data.error) {
+                    updateResult(false, data.error);
+                    return;
+                }
+
+                const histRes = await fetch('/');
+                const histHtml = await histRes.text();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(histHtml, 'text/html');
+                const newHistory = doc.querySelector('.history-list');
+                if (newHistory) {
+                    historyList.innerHTML = newHistory.innerHTML;
+                }
+
+                updateResult(true, {
+                    original: url,
+                    result: data.result
+                });
+
+            } catch (err) {
+                showLoader(false);
+                updateResult(false, 'Error: ' + err.message);
+            }
+        }
+
+        bypassBtn.addEventListener('click', function() {
+            const url = linkInput.value.trim();
+            bypassLink(url, false);
+        });
+
+        bypassBtnSub.addEventListener('click', function() {
+            const url = linkInputSub.value.trim();
+            bypassLink(url, true);
+        });
+
+        linkInput.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') bypassBtn.click();
+        });
+
+        linkInputSub.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') bypassBtnSub.click();
+        });
+
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', function() {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                this.classList.add('active');
+                document.querySelectorAll('.input-section').forEach(s => s.classList.add('hidden'));
+                document.getElementById(this.dataset.target).classList.remove('hidden');
+            });
+        });
+
+        clearBtn.addEventListener('click', async function() {
+            if (!confirm('Hapus semua riwayat?')) return;
+            try {
+                await fetch('/history/clear', { method: 'POST' });
+                historyList.innerHTML = '<div class="empty-history">Belum ada riwayat</div>';
+            } catch (e) {
+                alert('Gagal hapus riwayat');
+            }
+        });
+
+        setTimeout(() => {
+            bypassLink('https://sfl.gl/v1sX', false);
+        }, 500);
+    </script>
+</body>
+              </html>
