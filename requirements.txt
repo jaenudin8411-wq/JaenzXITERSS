@@ -1,0 +1,6 @@
+flask
+cloudscraper
+requests
+selenium
+webdriver-manager
+gunicorn
